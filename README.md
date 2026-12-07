@@ -38,6 +38,20 @@ python3 -m scanner.cli scan sample_app/
 The command exits non-zero if any high-confidence (≥ 0.6) finding is
 present, so it's usable as a CI gate without any extra wiring.
 
+Tune strictness with two flags (each takes a value from 0 to 1):
+
+```sh
+# Hide findings below 0.6 confidence (e.g. the 0.5 force-unwrap heuristic)
+python3 -m scanner.cli scan sample_app/ --min-confidence 0.6
+
+# Only fail the build on findings at or above 0.7 confidence (default: 0.6)
+python3 -m scanner.cli scan sample_app/ --fail-on 0.7
+```
+
+`--min-confidence` (default 0.0) filters findings out of the table, JSON and
+HTML output. `--fail-on` sets the exit-code threshold and only counts the
+findings that are still reported after filtering.
+
 Print findings as JSON instead of a table:
 
 ```sh

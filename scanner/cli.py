@@ -11,6 +11,17 @@ from .rules import RULES
 HIGH_CONFIDENCE_THRESHOLD = 0.6
 
 
+def confidence_value(text):
+    """argparse type: a float in [0, 1]."""
+    try:
+        value = float(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"invalid confidence value: {text!r}")
+    if not 0.0 <= value <= 1.0:
+        raise argparse.ArgumentTypeError(f"confidence must be between 0 and 1, got {text}")
+    return value
+
+
 def build_parser():
     parser = argparse.ArgumentParser(
         prog="scanner",
@@ -22,6 +33,18 @@ def build_parser():
     scan_parser.add_argument("path", help="Path to the app project directory (or a .ipa file)")
     scan_parser.add_argument("--out", help="Write an HTML report to this path", default=None)
     scan_parser.add_argument("--json", action="store_true", help="Print findings as JSON instead of a table")
+    scan_parser.add_argument(
+        "--min-confidence",
+        type=confidence_value,
+        default=0.0,
+        help="Only report findings with at least this confidence, 0 to 1 (default: 0.0)",
+    )
+    scan_parser.add_argument(
+        "--fail-on",
+        type=confidence_value,
+        default=HIGH_CONFIDENCE_THRESHOLD,
+        help=f"Exit non-zero if any reported finding has at least this confidence, 0 to 1 (default: {HIGH_CONFIDENCE_THRESHOLD})",
+    )
 
     return parser
 
@@ -58,7 +81,7 @@ def print_table(findings):
 
 def run_scan(args):
     project = Project.load(args.path)
-    findings = collect_findings(project)
+    findings = [f for f in collect_findings(project) if f.confidence >= args.min_confidence]
 
     if args.json:
         print(findings_to_json(findings))
@@ -70,7 +93,7 @@ def run_scan(args):
         Path(args.out).write_text(html_report, encoding="utf-8")
         print(f"\nWrote HTML report to {args.out}")
 
-    high_confidence_count = sum(1 for f in findings if f.confidence >= HIGH_CONFIDENCE_THRESHOLD)
+    high_confidence_count = sum(1 for f in findings if f.confidence >= args.fail_on)
     return 1 if high_confidence_count else 0
 
 
