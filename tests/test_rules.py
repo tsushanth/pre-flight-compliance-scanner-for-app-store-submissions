@@ -2,7 +2,14 @@
 violation-fixture case (fires with the expected guideline id and a
 confidence score in [0, 1])."""
 
-from scanner.rules import guideline_2_1, guideline_4_3, iot_device, privacy_manifest, ugc_moderation
+from scanner.rules import (
+    guideline_2_1,
+    guideline_4_3,
+    iot_device,
+    privacy_manifest,
+    ugc_moderation,
+    usage_descriptions,
+)
 
 
 def assert_valid_finding(finding, expected_guideline):
@@ -126,3 +133,38 @@ def test_ugc_moderation_violation():
     findings = ugc_moderation.check_moderation(source_files)
     assert len(findings) == 1
     assert_valid_finding(findings[0], "1.2")
+
+
+# -- usage_descriptions -----------------------------------------------------------
+
+USAGE_SOURCE = {
+    "Loc.swift": "import CoreLocation\nlet manager = CLLocationManager()\n",
+    "Cam.swift": "// AVCaptureDevice is not used here\nlet store = CNContactStore()\n",
+}
+
+
+def test_usage_descriptions_clean():
+    info_plist = {
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "Shows nearby stores.",
+        "NSContactsUsageDescription": "Lets you invite friends.",
+    }
+    assert usage_descriptions.check_usage_descriptions(USAGE_SOURCE, info_plist) == []
+
+
+def test_usage_descriptions_violation_missing():
+    info_plist = {"NSContactsUsageDescription": "Lets you invite friends."}
+    findings = usage_descriptions.check_usage_descriptions(USAGE_SOURCE, info_plist)
+    assert len(findings) == 1
+    assert_valid_finding(findings[0], "5.1.1")
+    assert (findings[0].file, findings[0].line) == ("Loc.swift", 2)
+
+
+def test_usage_descriptions_violation_blank():
+    info_plist = {
+        "NSLocationWhenInUseUsageDescription": "Shows nearby stores.",
+        "NSContactsUsageDescription": "   ",
+    }
+    findings = usage_descriptions.check_usage_descriptions(USAGE_SOURCE, info_plist)
+    assert len(findings) == 1
+    assert_valid_finding(findings[0], "5.1.1")
+    assert (findings[0].file, findings[0].line) == ("Cam.swift", 2)
