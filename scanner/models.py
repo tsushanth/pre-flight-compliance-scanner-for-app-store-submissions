@@ -3,6 +3,7 @@ Project (parsed view of the on-disk app being scanned)."""
 
 import json
 import plistlib
+import shutil
 import tempfile
 import zipfile
 from dataclasses import dataclass, field
@@ -36,20 +37,30 @@ class Project:
     @classmethod
     def load(cls, path):
         """Load a Project from a directory, or from a .ipa file (unzipped
-        in a temp dir and pointed at the first Payload/*.app bundle)."""
+        in a temp dir and pointed at the first Payload/*.app bundle).
+
+        For a .ipa, all data is read eagerly and the temp dir is deleted
+        before returning; `root` is then the original .ipa path."""
         p = Path(path)
 
         if p.is_file() and p.suffix == ".ipa":
             tmp_dir = Path(tempfile.mkdtemp(prefix="scanner_ipa_"))
-            with zipfile.ZipFile(p) as zf:
-                zf.extractall(tmp_dir)
-            app_dirs = sorted((tmp_dir / "Payload").glob("*.app")) if (tmp_dir / "Payload").exists() else []
-            if not app_dirs:
-                raise ValueError(f"No .app bundle found inside {path}")
-            root = app_dirs[0]
-        else:
-            root = p
+            try:
+                with zipfile.ZipFile(p) as zf:
+                    zf.extractall(tmp_dir)
+                app_dirs = sorted((tmp_dir / "Payload").glob("*.app")) if (tmp_dir / "Payload").exists() else []
+                if not app_dirs:
+                    raise ValueError(f"No .app bundle found inside {path}")
+                project = cls._load_dir(app_dirs[0])
+            finally:
+                shutil.rmtree(tmp_dir, ignore_errors=True)
+            project.root = p
+            return project
 
+        return cls._load_dir(p)
+
+    @classmethod
+    def _load_dir(cls, root: Path):
         info_plist = _load_plist(root / "Info.plist")
         entitlements = _load_plist(root / "entitlements.plist")
 
