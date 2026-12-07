@@ -50,6 +50,21 @@ def test_guideline_2_1_ignores_iuo_declaration():
     assert guideline_2_1.scan_source("Decl.swift", text) == []
 
 
+def test_guideline_2_1_ignores_strings_and_comments():
+    text = 'print("Hello!")\n// wow!\nlet s = "say \\"hi!\\" now"\n'
+    assert guideline_2_1.scan_source("Strings.swift", text) == []
+
+
+def test_guideline_2_1_still_flags_code_around_strings_and_comments():
+    text = (
+        "let x = foo! // ok\n"
+        'print("value: \\(user!.name)")\n'
+    )
+    findings = guideline_2_1.scan_source("Mixed.swift", text)
+    assert len(findings) == 2
+    assert findings[0].evidence == "let x = foo! // ok"
+
+
 # -- privacy_manifest ---------------------------------------------------------
 
 
