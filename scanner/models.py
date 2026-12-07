@@ -11,6 +11,9 @@ from pathlib import Path
 
 SOURCE_SUFFIXES = (".swift", ".m", ".h")
 
+# Vendored or generated directories whose sources are not the app's own code.
+EXCLUDED_DIRS = {"Pods", "Carthage", ".build", "build", "DerivedData", ".git", "node_modules"}
+
 GUIDELINES_PATH = Path(__file__).parent / "ruleset" / "guidelines.json"
 
 
@@ -69,12 +72,13 @@ class Project:
         privacy_manifest = _load_plist(privacy_path) if privacy_present else {}
 
         source_files = {}
-        src_dir = root / "Sources"
-        if src_dir.exists():
-            for source_path in sorted(src_dir.rglob("*")):
-                if source_path.is_file() and source_path.suffix in SOURCE_SUFFIXES:
-                    rel = str(source_path.relative_to(root))
-                    source_files[rel] = source_path.read_text(encoding="utf-8", errors="replace")
+        for source_path in sorted(root.rglob("*")):
+            if source_path.suffix not in SOURCE_SUFFIXES or not source_path.is_file():
+                continue
+            rel_path = source_path.relative_to(root)
+            if any(part in EXCLUDED_DIRS for part in rel_path.parts[:-1]):
+                continue
+            source_files[str(rel_path)] = source_path.read_text(encoding="utf-8", errors="replace")
 
         return cls(
             root=root,
