@@ -2,6 +2,8 @@
 violation-fixture case (fires with the expected guideline id and a
 confidence score in [0, 1])."""
 
+import pytest
+
 from scanner.rules import guideline_2_1, guideline_4_3, iot_device, privacy_manifest, ugc_moderation
 
 
@@ -79,6 +81,42 @@ def test_privacy_manifest_declared_reasons_violation():
     findings = privacy_manifest.check_declared_reasons(source_files, manifest)
     assert len(findings) == 1
     assert_valid_finding(findings[0], "5.1.1")
+
+
+REQUIRED_REASON_CASES = [
+    ("let t = ProcessInfo.processInfo.systemUptime", "SystemBootTime"),
+    ("let t = mach_absolute_time()", "SystemBootTime"),
+    ("let d = attrs[.modificationDate] as? Date", "FileTimestamp"),
+    ("stat(path, &info)", "FileTimestamp"),
+    ("let k: URLResourceKey = .volumeAvailableCapacityKey", "DiskSpace"),
+    ("statfs(path, &fs)", "DiskSpace"),
+    ("let modes = UITextInputMode.activeInputModes", "ActiveKeyboards"),
+]
+
+
+@pytest.mark.parametrize("source,category", REQUIRED_REASON_CASES)
+def test_privacy_manifest_required_reason_undeclared(source, category):
+    source_files = {"Foo.swift": source}
+    findings = privacy_manifest.check_declared_reasons(source_files, {})
+    assert len(findings) == 1
+    assert_valid_finding(findings[0], "5.1.1")
+    assert f"NSPrivacyAccessedAPICategory{category}" in findings[0].evidence
+
+
+@pytest.mark.parametrize("source,category", REQUIRED_REASON_CASES)
+def test_privacy_manifest_required_reason_declared(source, category):
+    source_files = {"Foo.swift": source}
+    manifest = {
+        "NSPrivacyAccessedAPITypes": [
+            {"NSPrivacyAccessedAPIType": f"NSPrivacyAccessedAPICategory{category}"}
+        ]
+    }
+    assert privacy_manifest.check_declared_reasons(source_files, manifest) == []
+
+
+def test_privacy_manifest_short_tokens_need_call_site():
+    source_files = {"Foo.swift": "let stats = statistics\nvar statfsValue = 0"}
+    assert privacy_manifest.check_declared_reasons(source_files, {}) == []
 
 
 # -- iot_device ---------------------------------------------------------------
