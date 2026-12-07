@@ -7,14 +7,29 @@ from ..models import Finding
 
 GUIDELINE = "5.1.1"
 
-# A small slice of Apple's "required reason" API categories -- enough to
-# demonstrate the source-vs-manifest cross-check without cataloguing all of
-# Apple's required-reason API list.
+# Apple's "required reason" API categories, one pattern per category. Short
+# C function names (stat, statfs, ...) only match at a call site -- word
+# boundary plus a trailing "(" -- to avoid hitting unrelated identifiers.
 API_PATTERNS = {
     "UserDefaults": re.compile(r"\bUserDefaults\b"),
+    "File timestamp API": re.compile(
+        r"\.(?:creationDate|modificationDate|fileModificationDate)\b"
+        r"|\b(?:getattrlist|stat)\s*\("
+    ),
+    "System boot time API": re.compile(
+        r"\bsystemUptime\b|\bmach_absolute_time\s*\("
+    ),
+    "Disk space API": re.compile(
+        r"\b(?:volumeAvailableCapacity\w*|systemFreeSize)\b|\bstatfs\s*\("
+    ),
+    "Active keyboards API": re.compile(r"\bactiveInputModes\b"),
 }
 API_CATEGORY = {
     "UserDefaults": "NSPrivacyAccessedAPICategoryUserDefaults",
+    "File timestamp API": "NSPrivacyAccessedAPICategoryFileTimestamp",
+    "System boot time API": "NSPrivacyAccessedAPICategorySystemBootTime",
+    "Disk space API": "NSPrivacyAccessedAPICategoryDiskSpace",
+    "Active keyboards API": "NSPrivacyAccessedAPICategoryActiveKeyboards",
 }
 
 
