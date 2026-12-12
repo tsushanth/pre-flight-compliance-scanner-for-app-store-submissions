@@ -7,23 +7,27 @@ from ..models import Finding
 
 GUIDELINE = "5.1.1"
 
-# (label, source pattern, accepted Info.plist keys; any one non-blank key satisfies the check)
+# (label, source pattern, required Info.plist key). Since iOS 11 every location
+# user needs NSLocationWhenInUseUsageDescription; apps that request Always
+# authorization also need NSLocationAlwaysAndWhenInUseUsageDescription. The
+# legacy NSLocationAlwaysUsageDescription key satisfies neither.
 PERMISSIONS = (
     ("Camera", re.compile(r"\bAVCaptureDevice\b|\bUIImagePickerController\b"),
-     ("NSCameraUsageDescription",)),
+     "NSCameraUsageDescription"),
     ("Microphone",
      re.compile(r"\bAVAudioRecorder\b|\.playAndRecord\b|\.setCategory\(\s*\.record\b|Category\.record\b"),
-     ("NSMicrophoneUsageDescription",)),
-    ("Location", re.compile(r"\bCLLocationManager\b"),
-     ("NSLocationWhenInUseUsageDescription", "NSLocationAlwaysAndWhenInUseUsageDescription",
-      "NSLocationAlwaysUsageDescription")),
-    ("Photo library", re.compile(r"\bPHPhotoLibrary\b"), ("NSPhotoLibraryUsageDescription",)),
-    ("Contacts", re.compile(r"\bCNContactStore\b"), ("NSContactsUsageDescription",)),
+     "NSMicrophoneUsageDescription"),
+    ("Location", re.compile(r"\bCLLocationManager\b"), "NSLocationWhenInUseUsageDescription"),
+    ("Always location", re.compile(r"\brequestAlwaysAuthorization\b"),
+     "NSLocationAlwaysAndWhenInUseUsageDescription"),
+    ("Photo library", re.compile(r"\bPHPhotoLibrary\b"), "NSPhotoLibraryUsageDescription"),
+    ("Contacts", re.compile(r"\bCNContactStore\b"), "NSContactsUsageDescription"),
 )
 
 
-def _has_purpose_string(info_plist: dict, keys) -> bool:
-    return any(isinstance(info_plist.get(k), str) and info_plist[k].strip() for k in keys)
+def _has_purpose_string(info_plist: dict, key) -> bool:
+    value = info_plist.get(key)
+    return isinstance(value, str) and bool(value.strip())
 
 
 def _first_match(source_files: dict, pattern):
@@ -39,21 +43,21 @@ def _first_match(source_files: dict, pattern):
 
 def check_usage_descriptions(source_files: dict, info_plist: dict):
     findings = []
-    for label, pattern, keys in PERMISSIONS:
-        if _has_purpose_string(info_plist, keys):
+    for label, pattern, key in PERMISSIONS:
+        if _has_purpose_string(info_plist, key):
             continue
         hit = _first_match(source_files, pattern)
         if not hit:
             continue
         path, line_no, token = hit
-        state = "blank" if any(k in info_plist for k in keys) else "missing"
+        state = "blank" if key in info_plist else "missing"
         findings.append(Finding(
             guideline=GUIDELINE,
             title=f"{label} API used without a purpose string",
             confidence=0.7,
-            evidence=f"{token} used in {path} but {' / '.join(keys)} is {state} in Info.plist "
+            evidence=f"{token} used in {path} but {key} is {state} in Info.plist "
             "(upload is rejected with ITMS-90683).",
-            fix=f"Add a non-empty {keys[0]} to Info.plist explaining why the app needs {label.lower()} access.",
+            fix=f"Add a non-empty {key} to Info.plist explaining why the app needs {label.lower()} access.",
             file=path,
             line=line_no,
         ))

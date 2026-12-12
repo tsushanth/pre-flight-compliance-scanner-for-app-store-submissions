@@ -145,10 +145,39 @@ USAGE_SOURCE = {
 
 def test_usage_descriptions_clean():
     info_plist = {
-        "NSLocationAlwaysAndWhenInUseUsageDescription": "Shows nearby stores.",
+        "NSLocationWhenInUseUsageDescription": "Shows nearby stores.",
         "NSContactsUsageDescription": "Lets you invite friends.",
     }
     assert usage_descriptions.check_usage_descriptions(USAGE_SOURCE, info_plist) == []
+
+
+def test_usage_descriptions_location_needs_when_in_use_key():
+    # Only the Always / legacy keys present: NSLocationWhenInUseUsageDescription is still required.
+    info_plist = {
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "Shows nearby stores.",
+        "NSLocationAlwaysUsageDescription": "Shows nearby stores.",
+        "NSContactsUsageDescription": "Lets you invite friends.",
+    }
+    findings = usage_descriptions.check_usage_descriptions(USAGE_SOURCE, info_plist)
+    assert len(findings) == 1
+    assert_valid_finding(findings[0], "5.1.1")
+    assert "NSLocationWhenInUseUsageDescription" in findings[0].evidence
+
+
+def test_usage_descriptions_always_location_needs_both_keys():
+    source = {"Loc.swift": "let manager = CLLocationManager()\nmanager.requestAlwaysAuthorization()\n"}
+    findings = usage_descriptions.check_usage_descriptions(
+        source, {"NSLocationWhenInUseUsageDescription": "Shows nearby stores."})
+    assert len(findings) == 1
+    assert_valid_finding(findings[0], "5.1.1")
+    assert (findings[0].file, findings[0].line) == ("Loc.swift", 2)
+    assert "NSLocationAlwaysAndWhenInUseUsageDescription" in findings[0].evidence
+
+    both = {
+        "NSLocationWhenInUseUsageDescription": "Shows nearby stores.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "Alerts you near a store.",
+    }
+    assert usage_descriptions.check_usage_descriptions(source, both) == []
 
 
 def test_usage_descriptions_violation_missing():
