@@ -2,7 +2,14 @@
 violation-fixture case (fires with the expected guideline id and a
 confidence score in [0, 1])."""
 
-from scanner.rules import guideline_2_1, guideline_4_3, iot_device, privacy_manifest, ugc_moderation
+from scanner.rules import (
+    guideline_2_1,
+    guideline_4_3,
+    iot_device,
+    privacy_manifest,
+    ugc_moderation,
+    usage_strings,
+)
 
 
 def assert_valid_finding(finding, expected_guideline):
@@ -94,6 +101,37 @@ def test_privacy_manifest_declared_reasons_violation():
     findings = privacy_manifest.check_declared_reasons(source_files, manifest)
     assert len(findings) == 1
     assert_valid_finding(findings[0], "5.1.1")
+
+
+# -- usage_strings ------------------------------------------------------------
+
+
+def test_usage_strings_clean():
+    info_plist = {
+        "NSCameraUsageDescription": "We use the camera so you can scan receipts.",
+        "CFBundleName": "",
+    }
+    assert usage_strings.check_usage_strings(info_plist) == []
+
+
+def test_usage_strings_empty_violation():
+    findings = usage_strings.check_usage_strings({"NSCameraUsageDescription": ""})
+    assert len(findings) == 1
+    assert_valid_finding(findings[0], "5.1.1")
+    assert findings[0].file == "Info.plist"
+    assert "NSCameraUsageDescription" in findings[0].evidence
+
+
+def test_usage_strings_placeholder_violation():
+    info_plist = {
+        "NSCameraUsageDescription": "TODO",
+        "NSMicrophoneUsageDescription": "Placeholder text for the microphone prompt",
+        "NSLocationWhenInUseUsageDescription": "Uses it",
+    }
+    findings = usage_strings.check_usage_strings(info_plist)
+    assert len(findings) == 3
+    for finding in findings:
+        assert_valid_finding(finding, "5.1.1")
 
 
 # -- iot_device ---------------------------------------------------------------
