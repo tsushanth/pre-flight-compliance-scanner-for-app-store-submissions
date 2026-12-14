@@ -66,8 +66,30 @@ def check_declared_reasons(source_files: dict, manifest: dict):
     return findings
 
 
+def check_tracking_domains(manifest: dict):
+    if manifest.get("NSPrivacyTracking") is not True:
+        return None
+    if manifest.get("NSPrivacyTrackingDomains"):
+        return None
+    return Finding(
+        guideline=GUIDELINE,
+        title="NSPrivacyTracking enabled without NSPrivacyTrackingDomains",
+        confidence=0.6,
+        evidence="PrivacyInfo.xcprivacy sets NSPrivacyTracking to true but "
+        "lists no NSPrivacyTrackingDomains.",
+        fix="List every domain used for tracking in NSPrivacyTrackingDomains, "
+        "or set NSPrivacyTracking to false if the app does not track.",
+        file="PrivacyInfo.xcprivacy",
+    )
+
+
 def run(project):
     absence = check_manifest_presence(project.privacy_manifest_present)
     if absence:
         return [absence]
-    return check_declared_reasons(project.source_files, project.privacy_manifest)
+    findings = []
+    tracking = check_tracking_domains(project.privacy_manifest)
+    if tracking:
+        findings.append(tracking)
+    findings.extend(check_declared_reasons(project.source_files, project.privacy_manifest))
+    return findings
