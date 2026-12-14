@@ -5,7 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from scanner.cli import main
+from scanner.cli import collect_findings, is_suppressed, main
+from scanner.models import Finding, Project
 
 SAMPLE_APP = str(Path(__file__).resolve().parent.parent / "sample_app")
 FORCE_UNWRAP_TITLE = "Force-unwrapped optional can crash at runtime"
@@ -43,3 +44,40 @@ def test_out_of_range_value_is_argparse_error(capsys, flag, value):
         main(["scan", SAMPLE_APP, flag, value])
     assert excinfo.value.code == 2
     assert "confidence" in capsys.readouterr().err
+
+
+def _project(source):
+    return Project(root=Path("."), source_files={"App.swift": source})
+
+
+def _finding(guideline, line, file="App.swift"):
+    return Finding(guideline=guideline, title="t", confidence=0.5, evidence="", fix="", file=file, line=line)
+
+
+def test_trailing_ignore_with_matching_id_suppresses_2_1():
+    project = _project("let x = foo!  // preflight:ignore 2.1\n")
+    assert not [f for f in collect_findings(project) if f.guideline == "2.1"]
+
+
+def test_ignore_on_line_above_without_id_suppresses():
+    project = _project("// preflight:ignore\nlet x = foo!\nlet y = bar!\n")
+    lines = [f.line for f in collect_findings(project) if f.guideline == "2.1"]
+    assert lines == [3]
+
+
+def test_mismatched_id_does_not_suppress():
+    project = _project("let x = foo!  // preflight:ignore 4.3\n")
+    assert [f.line for f in collect_findings(project) if f.guideline == "2.1"] == [1]
+    assert not is_suppressed(_finding("2.1", 1), project)
+    assert is_suppressed(_finding("4.3", 1), project)
+
+
+def test_ignore_text_in_string_or_prefix_id_does_not_suppress():
+    project = _project('let s = "preflight:ignore"; let x = foo!\nlet y = bar! // preflight:ignore 2.10\n')
+    assert [f.line for f in collect_findings(project) if f.guideline == "2.1"] == [1, 2]
+
+
+def test_findings_without_line_or_outside_sources_are_never_suppressed():
+    project = _project("// preflight:ignore\n")
+    assert not is_suppressed(_finding("2.1", 0), project)
+    assert not is_suppressed(_finding("2.1", 2, file="Info.plist"), project)
