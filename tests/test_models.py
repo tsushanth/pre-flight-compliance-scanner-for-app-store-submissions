@@ -67,3 +67,49 @@ def test_load_sample_app_keeps_sources_paths():
         "Sources/ChatViewController.swift",
         "Sources/NetworkManager.swift",
     ]
+
+
+def _write_plist(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(plistlib.dumps(data))
+
+
+def test_load_finds_plists_in_nested_target_folder(tmp_path):
+    _write_plist(tmp_path / "App" / "Info.plist", {"CFBundleName": "App"})
+    _write_plist(tmp_path / "App" / "App.entitlements", {"com.apple.developer.homekit": True})
+    _write_plist(tmp_path / "App" / "PrivacyInfo.xcprivacy", {"NSPrivacyTracking": False})
+
+    project = Project.load(tmp_path)
+
+    assert project.info_plist == {"CFBundleName": "App"}
+    assert project.entitlements == {"com.apple.developer.homekit": True}
+    assert project.privacy_manifest_present is True
+    assert project.privacy_manifest == {"NSPrivacyTracking": False}
+
+
+def test_load_ignores_plists_in_excluded_and_test_dirs(tmp_path):
+    for folder in ("Pods/Lib", "build/Gen", "AppTests", "App/Lib.framework"):
+        _write_plist(tmp_path / folder / "Info.plist", {"CFBundleName": folder})
+        _write_plist(tmp_path / folder / "PrivacyInfo.xcprivacy", {})
+        _write_plist(tmp_path / folder / "X.entitlements", {"k": folder})
+
+    project = Project.load(tmp_path)
+
+    assert project.info_plist == {}
+    assert project.entitlements == {}
+    assert project.privacy_manifest_present is False
+
+
+def test_load_prefers_root_and_shallowest_plist(tmp_path):
+    _write_plist(tmp_path / "Info.plist", {"CFBundleName": "Root"})
+    _write_plist(tmp_path / "App" / "Info.plist", {"CFBundleName": "Nested"})
+    _write_plist(tmp_path / "App" / "Ext" / "Info.plist", {"CFBundleName": "Deep"})
+
+    assert Project.load(tmp_path).info_plist == {"CFBundleName": "Root"}
+
+
+def test_load_sample_app_reads_root_plists():
+    project = Project.load(SAMPLE_APP)
+    assert project.info_plist == plistlib.loads((SAMPLE_APP / "Info.plist").read_bytes())
+    assert project.entitlements == plistlib.loads((SAMPLE_APP / "entitlements.plist").read_bytes())
+    assert project.privacy_manifest_present is True

@@ -14,6 +14,9 @@ SOURCE_SUFFIXES = (".swift", ".m", ".h")
 # Vendored or generated directories whose sources are not the app's own code.
 EXCLUDED_DIRS = {"Pods", "Carthage", ".build", "build", "DerivedData", ".git", "node_modules"}
 
+# Nested bundles carry their own Info.plist / privacy manifest, not the app's.
+EMBEDDED_BUNDLE_SUFFIXES = {".framework", ".appex", ".bundle", ".xctest"}
+
 GUIDELINES_PATH = Path(__file__).parent / "ruleset" / "guidelines.json"
 
 
@@ -64,11 +67,11 @@ class Project:
 
     @classmethod
     def _load_dir(cls, root: Path):
-        info_plist = _load_plist(root / "Info.plist")
-        entitlements = _load_plist(root / "entitlements.plist")
+        info_plist = _load_plist(_find_file(root, ("Info.plist",)))
+        entitlements = _load_plist(_find_file(root, ("entitlements.plist", "*.entitlements")))
 
-        privacy_path = root / "PrivacyInfo.xcprivacy"
-        privacy_present = privacy_path.exists()
+        privacy_path = _find_file(root, ("PrivacyInfo.xcprivacy",))
+        privacy_present = privacy_path is not None
         privacy_manifest = _load_plist(privacy_path) if privacy_present else {}
 
         source_files = {}
@@ -90,8 +93,28 @@ class Project:
         )
 
 
-def _load_plist(path: Path) -> dict:
-    if not path.exists():
+def _find_file(root: Path, patterns):
+    """Return the shallowest file under root (root itself first) matching any
+    pattern, then by pattern order and sorted path. Skips vendored dirs, test targets and
+    embedded bundles (frameworks, extensions) so their plists are not
+    mistaken for the app's own. Returns None if nothing matches."""
+    candidates = []
+    for index, pattern in enumerate(patterns):
+        for path in root.rglob(pattern):
+            if not path.is_file():
+                continue
+            rel = path.relative_to(root)
+            if any(
+                d in EXCLUDED_DIRS or "Tests" in d or Path(d).suffix in EMBEDDED_BUNDLE_SUFFIXES
+                for d in rel.parts[:-1]
+            ):
+                continue
+            candidates.append((len(rel.parts), index, str(rel), path))
+    return min(candidates)[3] if candidates else None
+
+
+def _load_plist(path) -> dict:
+    if path is None or not path.exists():
         return {}
     with open(path, "rb") as f:
         return plistlib.load(f)
