@@ -129,6 +129,38 @@ def test_load_prefers_app_target_over_extension_targets(tmp_path):
     assert project.privacy_manifest_present is False
 
 
+def test_load_ignores_local_packages_and_other_platform_targets(tmp_path):
+    (tmp_path / "Packages" / "MyKit").mkdir(parents=True)
+    (tmp_path / "Packages" / "MyKit" / "Package.swift").write_text("// swift-tools-version:5.9")
+    _write_plist(tmp_path / "Packages" / "MyKit" / "Sources" / "MyKit" / "PrivacyInfo.xcprivacy", {})
+    _write_plist(tmp_path / "MyApp Watch App" / "PrivacyInfo.xcprivacy", {})
+    _write_plist(tmp_path / "Watch" / "Info.plist", {"WKApplication": True})
+    _write_plist(tmp_path / "Watch" / "Watch.entitlements", {"k": "watch"})
+    _write_plist(tmp_path / "Mac" / "Info.plist", {"LSMinimumSystemVersion": "13.0"})
+    _write_plist(tmp_path / "macOS" / "PrivacyInfo.xcprivacy", {})
+    _write_plist(tmp_path / "tvOS" / "Info.plist", {"CFBundleName": "TV"})
+
+    project = Project.load(tmp_path)
+
+    # The app generates its Info.plist and has no manifest of its own.
+    assert project.info_plist == {}
+    assert project.entitlements == {}
+    assert project.privacy_manifest_present is False
+
+
+def test_load_still_finds_app_plists_next_to_other_targets(tmp_path):
+    (tmp_path / "Packages" / "MyKit").mkdir(parents=True)
+    (tmp_path / "Packages" / "MyKit" / "Package.swift").write_text("// swift-tools-version:5.9")
+    _write_plist(tmp_path / "Watch" / "Info.plist", {"WKApplication": True})
+    _write_plist(tmp_path / "Shop" / "Info.plist", {"CFBundleName": "Shop"})
+    _write_plist(tmp_path / "Shop" / "PrivacyInfo.xcprivacy", {"NSPrivacyTracking": False})
+
+    project = Project.load(tmp_path)
+
+    assert project.info_plist == {"CFBundleName": "Shop"}
+    assert project.privacy_manifest == {"NSPrivacyTracking": False}
+
+
 def test_load_sample_app_reads_root_plists():
     project = Project.load(SAMPLE_APP)
     assert project.info_plist == plistlib.loads((SAMPLE_APP / "Info.plist").read_bytes())

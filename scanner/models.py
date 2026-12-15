@@ -17,6 +17,17 @@ EXCLUDED_DIRS = {"Pods", "Carthage", ".build", "build", "DerivedData", ".git", "
 # Nested bundles carry their own Info.plist / privacy manifest, not the app's.
 EMBEDDED_BUNDLE_SUFFIXES = {".framework", ".appex", ".bundle", ".xctest"}
 
+# Info.plist keys that mark a source folder as an extension, App Clip,
+# watchOS or macOS target rather than the iOS app itself.
+OTHER_TARGET_PLIST_KEYS = {
+    "NSExtension", "NSAppClip",
+    "WKApplication", "WKWatchKitApp", "WKWatchOnly", "WKCompanionAppBundleIdentifier",
+    "LSMinimumSystemVersion",
+}
+# Folder names Xcode's templates use for non-iOS targets.
+OTHER_PLATFORM_DIRS = {"macOS", "tvOS", "watchOS", "visionOS"}
+WATCH_DIR_MARKERS = ("Watch App", "WatchKit")
+
 GUIDELINES_PATH = Path(__file__).parent / "ruleset" / "guidelines.json"
 
 
@@ -98,8 +109,8 @@ def _find_file(root: Path, patterns):
     pattern. Ties at the same depth prefer a folder named after the project
     (an .xcodeproj stem or the root folder name), then pattern order and
     sorted path. Skips vendored dirs, test targets, embedded bundles
-    (frameworks, extensions) and extension / App Clip target folders in
-    source, so their plists are not mistaken for the app's own. Returns
+    (frameworks, extensions), extension / App Clip / watchOS / macOS target
+    folders and local Swift packages in source, so their plists are not mistaken for the app's own. Returns
     None if nothing matches."""
     app_names = _app_target_names(root)
     extension_dirs = {}
@@ -135,10 +146,17 @@ def _app_target_names(root: Path) -> set:
 
 
 def _is_extension_dir(folder: Path, cache: dict) -> bool:
-    """True if folder holds the Info.plist of an app extension or App Clip target."""
+    """True if folder belongs to a target other than the iOS app: an app
+    extension, App Clip, watchOS / macOS / tvOS / visionOS target, or a
+    local Swift package (has its own Package.swift)."""
     if folder not in cache:
         plist = _safe_load_plist(folder / "Info.plist")
-        cache[folder] = "NSExtension" in plist or "NSAppClip" in plist
+        cache[folder] = (
+            any(key in plist for key in OTHER_TARGET_PLIST_KEYS)
+            or folder.name in OTHER_PLATFORM_DIRS
+            or any(marker in folder.name for marker in WATCH_DIR_MARKERS)
+            or (folder / "Package.swift").is_file()
+        )
     return cache[folder]
 
 
