@@ -66,9 +66,11 @@ def collect_findings(project):
 
 
 def is_suppressed(finding, project):
-    """True if the finding's line, or the line above it, carries a matching
-    `// preflight:ignore [guideline]` comment. Findings without a line or
-    outside the project's source files are never suppressed."""
+    """True if the finding's line carries a matching
+    `// preflight:ignore [guideline]` comment, or the line above it holds
+    nothing but such a comment (a trailing ignore on line N never silences
+    line N+1). Findings without a line or outside the project's source files
+    are never suppressed."""
     text = project.source_files.get(finding.file)
     if text is None or not finding.line:
         return False
@@ -76,7 +78,10 @@ def is_suppressed(finding, project):
     for line_no in (finding.line, finding.line - 1):
         if not 1 <= line_no <= len(lines):
             continue
-        for match in SUPPRESS_PATTERN.finditer(lines[line_no - 1]):
+        line = lines[line_no - 1]
+        for match in SUPPRESS_PATTERN.finditer(line):
+            if line_no != finding.line and line[: match.start()].strip():
+                continue
             if match.group(1) in (None, finding.guideline):
                 return True
     return False

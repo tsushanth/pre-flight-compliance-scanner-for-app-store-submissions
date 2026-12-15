@@ -53,7 +53,8 @@ HTML output. `--fail-on` sets the exit-code threshold and only counts the
 findings that are still reported after filtering.
 
 To silence a finding you have reviewed, add a `preflight:ignore` comment on
-the flagged line or the line just above it. Add a guideline id to silence
+the flagged line, or on its own line just above it (a trailing comment only
+covers its own line). Add a guideline id to silence
 only that guideline:
 
 ```swift

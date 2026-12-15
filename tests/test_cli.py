@@ -65,6 +65,18 @@ def test_ignore_on_line_above_without_id_suppresses():
     assert lines == [3]
 
 
+def test_trailing_ignore_does_not_suppress_next_line():
+    project = _project("let a = x! // preflight:ignore\nlet b = y!\n")
+    assert [f.line for f in collect_findings(project) if f.guideline == "2.1"] == [2]
+    assert is_suppressed(_finding("2.1", 1), project)
+    assert not is_suppressed(_finding("2.1", 2), project)
+
+
+def test_indented_comment_only_line_above_suppresses():
+    project = _project("    // preflight:ignore 2.1\n    let b = y!\n")
+    assert is_suppressed(_finding("2.1", 2), project)
+
+
 def test_mismatched_id_does_not_suppress():
     project = _project("let x = foo!  // preflight:ignore 4.3\n")
     assert [f.line for f in collect_findings(project) if f.guideline == "2.1"] == [1]
