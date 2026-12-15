@@ -95,9 +95,14 @@ class Project:
 
 def _find_file(root: Path, patterns):
     """Return the shallowest file under root (root itself first) matching any
-    pattern, then by pattern order and sorted path. Skips vendored dirs, test targets and
-    embedded bundles (frameworks, extensions) so their plists are not
-    mistaken for the app's own. Returns None if nothing matches."""
+    pattern. Ties at the same depth prefer a folder named after the project
+    (an .xcodeproj stem or the root folder name), then pattern order and
+    sorted path. Skips vendored dirs, test targets, embedded bundles
+    (frameworks, extensions) and extension / App Clip target folders in
+    source, so their plists are not mistaken for the app's own. Returns
+    None if nothing matches."""
+    app_names = _app_target_names(root)
+    extension_dirs = {}
     candidates = []
     for index, pattern in enumerate(patterns):
         for path in root.rglob(pattern):
@@ -109,8 +114,40 @@ def _find_file(root: Path, patterns):
                 for d in rel.parts[:-1]
             ):
                 continue
-            candidates.append((len(rel.parts), index, str(rel), path))
-    return min(candidates)[3] if candidates else None
+            if any(
+                _is_extension_dir(root.joinpath(*rel.parts[:i]), extension_dirs)
+                for i in range(1, len(rel.parts))
+            ):
+                continue
+            name_rank = 0 if len(rel.parts) == 1 or rel.parts[-2] in app_names else 1
+            candidates.append((len(rel.parts), name_rank, index, str(rel), path))
+    return min(candidates)[-1] if candidates else None
+
+
+def _app_target_names(root: Path) -> set:
+    """Likely names of the main app target: .xcodeproj stems and the root folder name."""
+    names = {root.name}
+    for proj in root.rglob("*.xcodeproj"):
+        rel = proj.relative_to(root)
+        if not any(d in EXCLUDED_DIRS for d in rel.parts[:-1]):
+            names.add(proj.stem)
+    return names
+
+
+def _is_extension_dir(folder: Path, cache: dict) -> bool:
+    """True if folder holds the Info.plist of an app extension or App Clip target."""
+    if folder not in cache:
+        plist = _safe_load_plist(folder / "Info.plist")
+        cache[folder] = "NSExtension" in plist or "NSAppClip" in plist
+    return cache[folder]
+
+
+def _safe_load_plist(path: Path) -> dict:
+    try:
+        data = _load_plist(path) if path.is_file() else {}
+    except Exception:
+        return {}
+    return data if isinstance(data, dict) else {}
 
 
 def _load_plist(path) -> dict:

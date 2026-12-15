@@ -108,6 +108,27 @@ def test_load_prefers_root_and_shallowest_plist(tmp_path):
     assert Project.load(tmp_path).info_plist == {"CFBundleName": "Root"}
 
 
+def test_load_prefers_app_target_over_extension_targets(tmp_path):
+    (tmp_path / "MyApp.xcodeproj").mkdir()
+    _write_plist(tmp_path / "MyApp" / "Info.plist", {"CFBundleName": "MyApp"})
+    _write_plist(tmp_path / "MyApp" / "MyApp.entitlements", {"k": "app"})
+    # Sorts before "MyApp" alphabetically but is not named after the project.
+    _write_plist(tmp_path / "Companion" / "Info.plist", {"CFBundleName": "Companion"})
+    _write_plist(tmp_path / "Companion" / "Companion.entitlements", {"k": "companion"})
+    _write_plist(tmp_path / "AppWidget" / "Info.plist", {"NSExtension": {}})
+    _write_plist(tmp_path / "AppWidget" / "AppWidget.entitlements", {"k": "widget"})
+    _write_plist(tmp_path / "AppWidget" / "PrivacyInfo.xcprivacy", {"NSPrivacyTracking": False})
+    _write_plist(tmp_path / "AppClip" / "Info.plist", {"NSAppClip": {}})
+    _write_plist(tmp_path / "AppClip" / "PrivacyInfo.xcprivacy", {})
+
+    project = Project.load(tmp_path)
+
+    assert project.info_plist == {"CFBundleName": "MyApp"}
+    assert project.entitlements == {"k": "app"}
+    # Only extension / App Clip targets have a manifest: the app has none.
+    assert project.privacy_manifest_present is False
+
+
 def test_load_sample_app_reads_root_plists():
     project = Project.load(SAMPLE_APP)
     assert project.info_plist == plistlib.loads((SAMPLE_APP / "Info.plist").read_bytes())
