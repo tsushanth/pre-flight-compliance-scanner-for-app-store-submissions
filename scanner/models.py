@@ -8,6 +8,7 @@ import tempfile
 import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
+from xml.parsers.expat import ExpatError
 
 SOURCE_SUFFIXES = (".swift", ".m", ".h")
 
@@ -93,8 +94,11 @@ class Project:
 def _load_plist(path: Path) -> dict:
     if not path.exists():
         return {}
-    with open(path, "rb") as f:
-        return plistlib.load(f)
+    try:
+        with open(path, "rb") as f:
+            return plistlib.load(f)
+    except (plistlib.InvalidFileException, ExpatError, ValueError) as exc:
+        raise ValueError(f"could not parse {path}: {exc}") from exc
 
 
 def load_guidelines() -> dict:

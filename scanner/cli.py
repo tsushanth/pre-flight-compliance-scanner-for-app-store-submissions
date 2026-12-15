@@ -2,6 +2,7 @@
 
 import argparse
 import sys
+import zipfile
 from pathlib import Path
 
 from .models import Project
@@ -80,7 +81,17 @@ def print_table(findings):
 
 
 def run_scan(args):
-    project = Project.load(args.path)
+    if not Path(args.path).exists():
+        print(f"error: path not found: {args.path}", file=sys.stderr)
+        return 2
+    try:
+        project = Project.load(args.path)
+    except zipfile.BadZipFile as exc:
+        print(f"error: not a valid .ipa file: {args.path}: {exc}", file=sys.stderr)
+        return 2
+    except (ValueError, OSError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
     findings = [f for f in collect_findings(project) if f.confidence >= args.min_confidence]
 
     if args.json:
