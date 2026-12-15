@@ -12,7 +12,10 @@ from .rules import RULES
 HIGH_CONFIDENCE_THRESHOLD = 0.6
 
 # `// preflight:ignore` silences any finding; `// preflight:ignore 2.1` only 2.1.
-SUPPRESS_PATTERN = re.compile(r"//\s*preflight:ignore(?:[ \t]+([\w.]+))?")
+# `ignore` must be followed by whitespace or end of line, and the id token runs
+# to the next whitespace, so typos like `ignored`, `ignore-2.1` or `ignore 2.1-x`
+# never act as a bare ignore.
+SUPPRESS_PATTERN = re.compile(r"//\s*preflight:ignore(?:[ \t]+(\S+))?(?!\S)")
 
 
 def confidence_value(text):

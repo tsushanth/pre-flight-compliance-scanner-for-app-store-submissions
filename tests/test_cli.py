@@ -77,6 +77,21 @@ def test_ignore_text_in_string_or_prefix_id_does_not_suppress():
     assert [f.line for f in collect_findings(project) if f.guideline == "2.1"] == [1, 2]
 
 
+@pytest.mark.parametrize(
+    "comment",
+    ["preflight:ignored", "preflight:ignore-2.1", "preflight:ignore:2.1", "preflight:ignore 2.1-x"],
+)
+def test_typoed_ignore_does_not_suppress(comment):
+    project = _project(f"let x = foo!  // {comment}\n// {comment}\nlet y = bar!\n")
+    assert [f.line for f in collect_findings(project) if f.guideline == "2.1"] == [1, 3]
+    assert not is_suppressed(_finding("4.3", 1), project)
+
+
+def test_bare_ignore_with_trailing_whitespace_still_suppresses():
+    project = _project("let x = foo!  // preflight:ignore \t\n")
+    assert not [f for f in collect_findings(project) if f.guideline == "2.1"]
+
+
 def test_findings_without_line_or_outside_sources_are_never_suppressed():
     project = _project("// preflight:ignore\n")
     assert not is_suppressed(_finding("2.1", 0), project)
