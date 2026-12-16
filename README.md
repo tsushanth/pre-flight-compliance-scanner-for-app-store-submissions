@@ -16,6 +16,7 @@ system. See `plan.md` for the full scope and rationale.
 | 4.3 Spam | App display name stuffed with search keywords |
 | 2.1 App Completeness | Force-unwrapped optionals and unhandled `try!` (crash-prone patterns) |
 | 5.1.1 Data Collection | Missing `PrivacyInfo.xcprivacy`, or a required-reason API (e.g. `UserDefaults`) used without a declared reason |
+| 5.1.1 Data Collection | `Info.plist` `*UsageDescription` strings that are empty, under 10 characters, or placeholders (TODO, TBD, FIXME, placeholder, lorem ipsum) |
 | 2.5.6 Hardware/Accessory Use | Bluetooth or HomeKit APIs used without the matching `Info.plist` usage-description string |
 | 1.2 User-Generated Content | Chat/comment/upload features found with no report/block/moderation logic anywhere in the project |
 
@@ -37,6 +38,35 @@ python3 -m scanner.cli scan sample_app/
 
 The command exits non-zero if any high-confidence (≥ 0.6) finding is
 present, so it's usable as a CI gate without any extra wiring.
+
+Tune strictness with two flags (each takes a value from 0 to 1):
+
+```sh
+# Hide findings below 0.6 confidence (e.g. the 0.5 force-unwrap heuristic)
+python3 -m scanner.cli scan sample_app/ --min-confidence 0.6
+
+# Only fail the build on findings at or above 0.7 confidence (default: 0.6)
+python3 -m scanner.cli scan sample_app/ --fail-on 0.7
+```
+
+`--min-confidence` (default 0.0) filters findings out of the table, JSON and
+HTML output. `--fail-on` sets the exit-code threshold and only counts the
+findings that are still reported after filtering.
+
+To silence a finding you have reviewed, add a `preflight:ignore` comment on
+the flagged line, or on its own line just above it (a trailing comment only
+covers its own line). Add a guideline id to silence
+only that guideline:
+
+```swift
+let url = URL(string: "https://example.com")!  // preflight:ignore 2.1
+
+// preflight:ignore
+let image = UIImage(named: "logo")!
+```
+
+This works only for findings in source files that have a line number.
+Suppressions stay visible in the source, so code review can catch misuse.
 
 Print findings as JSON instead of a table:
 

@@ -1,6 +1,7 @@
 """argparse entry point: `python3 -m scanner.cli scan <path> [--out report.html]`"""
 
 import argparse
+import re
 import sys
 from pathlib import Path
 
@@ -9,6 +10,23 @@ from .report import findings_to_html, findings_to_json
 from .rules import RULES
 
 HIGH_CONFIDENCE_THRESHOLD = 0.6
+
+# `// preflight:ignore` silences any finding; `// preflight:ignore 2.1` only 2.1.
+# `ignore` must be followed by whitespace or end of line, and the id token runs
+# to the next whitespace, so typos like `ignored`, `ignore-2.1` or `ignore 2.1-x`
+# never act as a bare ignore.
+SUPPRESS_PATTERN = re.compile(r"//\s*preflight:ignore(?:[ \t]+(\S+))?(?!\S)")
+
+
+def confidence_value(text):
+    """argparse type: a float in [0, 1]."""
+    try:
+        value = float(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"invalid confidence value: {text!r}")
+    if not 0.0 <= value <= 1.0:
+        raise argparse.ArgumentTypeError(f"confidence must be between 0 and 1, got {text}")
+    return value
 
 
 def build_parser():
@@ -22,6 +40,18 @@ def build_parser():
     scan_parser.add_argument("path", help="Path to the app project directory (or a .ipa file)")
     scan_parser.add_argument("--out", help="Write an HTML report to this path", default=None)
     scan_parser.add_argument("--json", action="store_true", help="Print findings as JSON instead of a table")
+    scan_parser.add_argument(
+        "--min-confidence",
+        type=confidence_value,
+        default=0.0,
+        help="Only report findings with at least this confidence, 0 to 1 (default: 0.0)",
+    )
+    scan_parser.add_argument(
+        "--fail-on",
+        type=confidence_value,
+        default=HIGH_CONFIDENCE_THRESHOLD,
+        help=f"Exit non-zero if any reported finding has at least this confidence, 0 to 1 (default: {HIGH_CONFIDENCE_THRESHOLD})",
+    )
 
     return parser
 
@@ -30,8 +60,31 @@ def collect_findings(project):
     findings = []
     for rule in RULES:
         findings.extend(rule.run(project))
+    findings = [f for f in findings if not is_suppressed(f, project)]
     findings.sort(key=lambda f: f.confidence, reverse=True)
     return findings
+
+
+def is_suppressed(finding, project):
+    """True if the finding's line carries a matching
+    `// preflight:ignore [guideline]` comment, or the line above it holds
+    nothing but such a comment (a trailing ignore on line N never silences
+    line N+1). Findings without a line or outside the project's source files
+    are never suppressed."""
+    text = project.source_files.get(finding.file)
+    if text is None or not finding.line:
+        return False
+    lines = text.splitlines()
+    for line_no in (finding.line, finding.line - 1):
+        if not 1 <= line_no <= len(lines):
+            continue
+        line = lines[line_no - 1]
+        for match in SUPPRESS_PATTERN.finditer(line):
+            if line_no != finding.line and line[: match.start()].strip():
+                continue
+            if match.group(1) in (None, finding.guideline):
+                return True
+    return False
 
 
 TITLE_WIDTH = 50
@@ -58,7 +111,7 @@ def print_table(findings):
 
 def run_scan(args):
     project = Project.load(args.path)
-    findings = collect_findings(project)
+    findings = [f for f in collect_findings(project) if f.confidence >= args.min_confidence]
 
     if args.json:
         print(findings_to_json(findings))
@@ -70,7 +123,7 @@ def run_scan(args):
         Path(args.out).write_text(html_report, encoding="utf-8")
         print(f"\nWrote HTML report to {args.out}")
 
-    high_confidence_count = sum(1 for f in findings if f.confidence >= HIGH_CONFIDENCE_THRESHOLD)
+    high_confidence_count = sum(1 for f in findings if f.confidence >= args.fail_on)
     return 1 if high_confidence_count else 0
 
 
