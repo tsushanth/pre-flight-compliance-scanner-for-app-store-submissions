@@ -39,6 +39,11 @@ python3 -m scanner.cli scan sample_app/
 The command exits non-zero if any high-confidence (≥ 0.6) finding is
 present, so it's usable as a CI gate without any extra wiring.
 
+Exit codes: `0` no failing findings, `1` at least one finding at or above
+the `--fail-on` threshold, `2` the scan could not run (path not found,
+malformed `Info.plist`/`.xcprivacy`/entitlements plist, or a corrupt `.ipa`).
+In the `2` case a single `error: ...` line naming the file is printed to stderr.
+
 Tune strictness with two flags (each takes a value from 0 to 1):
 
 ```sh
