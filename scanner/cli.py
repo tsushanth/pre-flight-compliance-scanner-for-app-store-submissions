@@ -1,6 +1,7 @@
 """argparse entry point: `python3 -m scanner.cli scan <path> [--out report.html]`"""
 
 import argparse
+import re
 import sys
 from pathlib import Path
 
@@ -9,6 +10,12 @@ from .report import findings_to_html, findings_to_json
 from .rules import RULES
 
 HIGH_CONFIDENCE_THRESHOLD = 0.6
+
+# `// preflight:ignore` silences any finding; `// preflight:ignore 2.1` only 2.1.
+# `ignore` must be followed by whitespace or end of line, and the id token runs
+# to the next whitespace, so typos like `ignored`, `ignore-2.1` or `ignore 2.1-x`
+# never act as a bare ignore.
+SUPPRESS_PATTERN = re.compile(r"//\s*preflight:ignore(?:[ \t]+(\S+))?(?!\S)")
 
 
 def confidence_value(text):
@@ -53,8 +60,31 @@ def collect_findings(project):
     findings = []
     for rule in RULES:
         findings.extend(rule.run(project))
+    findings = [f for f in findings if not is_suppressed(f, project)]
     findings.sort(key=lambda f: f.confidence, reverse=True)
     return findings
+
+
+def is_suppressed(finding, project):
+    """True if the finding's line carries a matching
+    `// preflight:ignore [guideline]` comment, or the line above it holds
+    nothing but such a comment (a trailing ignore on line N never silences
+    line N+1). Findings without a line or outside the project's source files
+    are never suppressed."""
+    text = project.source_files.get(finding.file)
+    if text is None or not finding.line:
+        return False
+    lines = text.splitlines()
+    for line_no in (finding.line, finding.line - 1):
+        if not 1 <= line_no <= len(lines):
+            continue
+        line = lines[line_no - 1]
+        for match in SUPPRESS_PATTERN.finditer(line):
+            if line_no != finding.line and line[: match.start()].strip():
+                continue
+            if match.group(1) in (None, finding.guideline):
+                return True
+    return False
 
 
 TITLE_WIDTH = 50

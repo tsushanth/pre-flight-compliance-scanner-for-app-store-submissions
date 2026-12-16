@@ -52,6 +52,21 @@ python3 -m scanner.cli scan sample_app/ --fail-on 0.7
 HTML output. `--fail-on` sets the exit-code threshold and only counts the
 findings that are still reported after filtering.
 
+To silence a finding you have reviewed, add a `preflight:ignore` comment on
+the flagged line, or on its own line just above it (a trailing comment only
+covers its own line). Add a guideline id to silence
+only that guideline:
+
+```swift
+let url = URL(string: "https://example.com")!  // preflight:ignore 2.1
+
+// preflight:ignore
+let image = UIImage(named: "logo")!
+```
+
+This works only for findings in source files that have a line number.
+Suppressions stay visible in the source, so code review can catch misuse.
+
 Print findings as JSON instead of a table:
 
 ```sh
