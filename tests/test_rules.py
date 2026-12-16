@@ -103,6 +103,25 @@ def test_privacy_manifest_declared_reasons_violation():
     assert_valid_finding(findings[0], "5.1.1")
 
 
+def test_privacy_manifest_tracking_domains_clean():
+    manifest = {"NSPrivacyTracking": True, "NSPrivacyTrackingDomains": ["ads.example.com"]}
+    assert privacy_manifest.check_tracking_domains(manifest) is None
+
+
+def test_privacy_manifest_tracking_disabled_clean():
+    manifest = {"NSPrivacyTracking": False, "NSPrivacyTrackingDomains": []}
+    assert privacy_manifest.check_tracking_domains(manifest) is None
+
+
+def test_privacy_manifest_tracking_domains_violation():
+    for manifest in ({"NSPrivacyTracking": True}, {"NSPrivacyTracking": True, "NSPrivacyTrackingDomains": []}):
+        finding = privacy_manifest.check_tracking_domains(manifest)
+        assert finding is not None
+        assert_valid_finding(finding, "5.1.1")
+        assert finding.file == "PrivacyInfo.xcprivacy"
+        assert finding.confidence == 0.6
+
+
 # -- usage_strings ------------------------------------------------------------
 
 
