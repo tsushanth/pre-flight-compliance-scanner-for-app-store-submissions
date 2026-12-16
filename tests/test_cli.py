@@ -80,6 +80,33 @@ def test_valid_empty_project_exit_code_unchanged(capsys, tmp_path):
     assert capsys.readouterr().err == ""
 
 
+def test_sarif_writes_report_honouring_min_confidence(capsys, tmp_path, monkeypatch):
+    monkeypatch.chdir(Path(SAMPLE_APP).parent)
+    out = tmp_path / "out.sarif"
+    code, findings = scan_json(capsys, "--sarif", str(out), "--min-confidence", "0.6")
+    assert code == 1
+    sarif = json.loads(out.read_text(encoding="utf-8"))
+    assert sarif["version"] == "2.1.0"
+    results = sarif["runs"][0]["results"]
+    assert len(results) == len(findings)
+    for result, finding in zip(results, findings):
+        assert result["ruleId"] == finding["guideline"]
+        loc = result["locations"][0]["physicalLocation"]
+        assert loc["artifactLocation"]["uri"] == f"sample_app/{finding['file']}"
+        if finding["line"]:
+            assert loc["region"]["startLine"] == finding["line"]
+    assert not any(FORCE_UNWRAP_TITLE in r["message"]["text"] for r in results)
+
+
+def test_sarif_paths_relative_when_scanning_cwd(capsys, tmp_path, monkeypatch):
+    monkeypatch.chdir(SAMPLE_APP)
+    out = tmp_path / "out.sarif"
+    main(["scan", ".", "--json", "--sarif", str(out)])
+    uris = [r["locations"][0]["physicalLocation"]["artifactLocation"]["uri"]
+            for r in json.loads(out.read_text(encoding="utf-8"))["runs"][0]["results"]]
+    assert uris and not any(u.startswith(("/", "./", "sample_app")) for u in uris)
+
+
 def _project(source):
     return Project(root=Path("."), source_files={"App.swift": source})
 

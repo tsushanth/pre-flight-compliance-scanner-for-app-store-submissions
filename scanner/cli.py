@@ -7,7 +7,7 @@ import zipfile
 from pathlib import Path
 
 from .models import Project
-from .report import findings_to_html, findings_to_json
+from .report import findings_to_html, findings_to_json, findings_to_sarif
 from .rules import RULES
 
 HIGH_CONFIDENCE_THRESHOLD = 0.6
@@ -40,6 +40,7 @@ def build_parser():
     scan_parser = subparsers.add_parser("scan", help="Scan an iOS app project for likely App Store rejection triggers")
     scan_parser.add_argument("path", help="Path to the app project directory (or a .ipa file)")
     scan_parser.add_argument("--out", help="Write an HTML report to this path", default=None)
+    scan_parser.add_argument("--sarif", help="Write a SARIF 2.1.0 report to this path (GitHub code scanning)", default=None)
     scan_parser.add_argument("--json", action="store_true", help="Print findings as JSON instead of a table")
     scan_parser.add_argument(
         "--min-confidence",
@@ -110,6 +111,20 @@ def print_table(findings):
         print()
 
 
+def sarif_base(path):
+    """The scanned folder relative to the working directory (the repo root in
+    CI), so SARIF paths resolve for GitHub annotations. Empty for an .ipa, or
+    a folder outside the working directory."""
+    target = Path(path).resolve()
+    if not target.is_dir():
+        return ""
+    try:
+        rel = target.relative_to(Path.cwd().resolve())
+    except ValueError:
+        return ""
+    return "" if rel == Path(".") else rel.as_posix()
+
+
 def run_scan(args):
     if not Path(args.path).exists():
         print(f"error: path not found: {args.path}", file=sys.stderr)
@@ -133,6 +148,11 @@ def run_scan(args):
         html_report = findings_to_html(findings, source=args.path)
         Path(args.out).write_text(html_report, encoding="utf-8")
         print(f"\nWrote HTML report to {args.out}")
+
+    if args.sarif:
+        sarif_report = findings_to_sarif(findings, base=sarif_base(args.path))
+        Path(args.sarif).write_text(sarif_report, encoding="utf-8")
+        print(f"\nWrote SARIF report to {args.sarif}", file=sys.stderr if args.json else sys.stdout)
 
     high_confidence_count = sum(1 for f in findings if f.confidence >= args.fail_on)
     return 1 if high_confidence_count else 0
