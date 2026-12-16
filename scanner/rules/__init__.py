@@ -8,11 +8,13 @@ from . import guideline_4_3
 from . import iot_device
 from . import privacy_manifest
 from . import ugc_moderation
+from . import usage_strings
 
 RULES = [
     guideline_4_3,
     guideline_2_1,
     privacy_manifest,
+    usage_strings,
     iot_device,
     ugc_moderation,
 ]
