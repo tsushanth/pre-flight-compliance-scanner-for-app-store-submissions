@@ -3,6 +3,7 @@ violation-fixture case (fires with the expected guideline id and a
 confidence score in [0, 1])."""
 
 from scanner.rules import (
+    background_modes,
     guideline_2_1,
     guideline_4_3,
     iot_device,
@@ -263,3 +264,31 @@ def test_usage_descriptions_violation_blank():
     assert len(findings) == 1
     assert_valid_finding(findings[0], "5.1.1")
     assert (findings[0].file, findings[0].line) == ("Cam.swift", 2)
+
+
+# -- background_modes ----------------------------------------------------------
+
+AUDIO_PLIST = {"UIBackgroundModes": ["audio"]}
+
+
+def test_background_modes_clean():
+    source = {"Player.swift": "try AVAudioSession.sharedInstance().setCategory(.playback)\n"}
+    assert background_modes.check_background_modes(source, AUDIO_PLIST) == []
+
+
+def test_background_modes_violation():
+    source = {"App.swift": "// AVAudioSession is not used\nlet x = 1\n"}
+    findings = background_modes.check_background_modes(source, AUDIO_PLIST)
+    assert len(findings) == 1
+    assert_valid_finding(findings[0], "2.5.4")
+    assert findings[0].file == "Info.plist"
+    assert findings[0].confidence == 0.5
+    assert "audio" in findings[0].title
+
+
+def test_background_modes_skips_ipa_and_unknown_modes():
+    # No source files (an .ipa): nothing to check against.
+    assert background_modes.check_background_modes({}, AUDIO_PLIST) == []
+    source = {"App.swift": "let x = 1\n"}
+    assert background_modes.check_background_modes(source, {"UIBackgroundModes": ["fetch"]}) == []
+    assert background_modes.check_background_modes(source, {}) == []
