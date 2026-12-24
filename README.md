@@ -19,6 +19,7 @@ system. See `plan.md` for the full scope and rationale.
 | 5.1.1 Data Collection | `Info.plist` `*UsageDescription` strings that are empty, under 10 characters, or placeholders (TODO, TBD, FIXME, placeholder, lorem ipsum) |
 | 2.5.6 Hardware/Accessory Use | Bluetooth or HomeKit APIs used without the matching `Info.plist` usage-description string |
 | 1.2 User-Generated Content | Chat/comment/upload features found with no report/block/moderation logic anywhere in the project |
+| 4.8 Login Services | Google/Facebook login SDKs used with no Sign in with Apple anywhere in the project (exemptions exist, so some findings are false positives) |
 
 All detection is static pattern-matching over source/config text — there's
 no binary disassembly, no code signing validation, and no LLM call involved.

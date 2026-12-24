@@ -23,5 +23,10 @@
     "title": "1.2 User-Generated Content",
     "text": "Apps with user-generated content must include a method for filtering objectionable material, a mechanism to report offensive content, and the ability to block abusive users.",
     "rejection_rate": 0.06
+  },
+  "4.8": {
+    "title": "4.8 Login Services",
+    "text": "Apps that use a third-party or social login service to set up or authenticate the user's primary account must also offer an equivalent privacy-focused login option, such as Sign in with Apple.",
+    "rejection_rate": 0.03
   }
 }
