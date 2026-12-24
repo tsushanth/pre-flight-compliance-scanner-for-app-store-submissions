@@ -295,3 +295,22 @@ def test_login_services_violation():
     assert "Exemptions exist" in findings[0].fix
     html = findings_to_html(findings, source="app/")
     assert "4.8 Login Services" in html
+
+
+def test_login_services_ignores_app_own_login_manager():
+    source_files = {
+        "LoginManager.swift": "class LoginManager {\n"
+        "    func login(email: String, password: String) {}\n}\n"
+    }
+    assert login_services.check_login_services(source_files) == []
+
+
+def test_login_services_flags_facebook_login():
+    source_files = {
+        "Login.swift": "import UIKit\nimport FacebookLogin\nlet m = LoginManager()\n"
+    }
+    findings = login_services.check_login_services(source_files)
+    assert len(findings) == 1
+    assert_valid_finding(findings[0], "4.8")
+    assert (findings[0].file, findings[0].line) == ("Login.swift", 2)
+    assert findings[0].confidence == 0.6

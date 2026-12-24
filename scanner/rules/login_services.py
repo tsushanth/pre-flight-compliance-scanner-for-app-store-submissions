@@ -9,7 +9,8 @@ from .guideline_2_1 import _strip_comments_and_strings
 GUIDELINE = "4.8"
 
 THIRD_PARTY_LOGIN_PATTERN = re.compile(
-    r"\b(GIDSignIn|GoogleSignIn|FBSDKLoginKit|LoginManager|FBSDKLoginButton)\b"
+    r"\b(GIDSignIn|GoogleSignIn|FBSDKLoginKit|FBSDKLoginManager|FacebookLogin"
+    r"|FBSDKLoginButton|FBLoginButton)\b"
 )
 APPLE_LOGIN_PATTERN = re.compile(
     r"\b(ASAuthorizationAppleIDProvider|SignInWithAppleButton|ASAuthorizationAppleIDButton)\b"
