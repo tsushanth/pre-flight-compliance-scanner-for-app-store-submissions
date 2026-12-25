@@ -3,6 +3,7 @@ violation-fixture case (fires with the expected guideline id and a
 confidence score in [0, 1])."""
 
 from scanner.rules import (
+    account_deletion,
     background_modes,
     deprecated_apis,
     guideline_2_1,
@@ -201,6 +202,32 @@ def test_ugc_moderation_violation():
     findings = ugc_moderation.check_moderation(source_files)
     assert len(findings) == 1
     assert_valid_finding(findings[0], "1.2")
+
+
+# -- account_deletion -----------------------------------------------------------
+
+
+def test_account_deletion_no_signup_clean():
+    source_files = {"Home.swift": "func showHome() {}"}
+    assert account_deletion.check_account_deletion(source_files) == []
+
+
+def test_account_deletion_clean():
+    source_files = {
+        "Auth.swift": "Auth.auth().createUser(withEmail: email, password: pw)",
+        "Settings.swift": "func deleteAccount() {}",
+    }
+    assert account_deletion.check_account_deletion(source_files) == []
+
+
+def test_account_deletion_violation():
+    source_files = {"Auth.swift": "import FirebaseAuth\nAuth.auth().createUser(withEmail: email, password: pw)"}
+    findings = account_deletion.check_account_deletion(source_files)
+    assert len(findings) == 1
+    assert_valid_finding(findings[0], "5.1.1")
+    assert "account deletion" in findings[0].title
+    assert (findings[0].file, findings[0].line) == ("Auth.swift", 2)
+    assert findings[0].confidence == 0.5
 
 
 # -- usage_descriptions -----------------------------------------------------------
