@@ -19,6 +19,11 @@
     "text": "Apps that use hardware/accessory frameworks (Bluetooth, HomeKit, etc.) must declare a usage-description string explaining why.",
     "rejection_rate": 0.04
   },
+  "2.5.1": {
+    "title": "2.5.1 Software Requirements",
+    "text": "Apps may only use public APIs and should not rely on deprecated ones; uploads that reference UIWebView are rejected (ITMS-90809).",
+    "rejection_rate": 0.03
+  },
   "1.2": {
     "title": "1.2 User-Generated Content",
     "text": "Apps with user-generated content must include a method for filtering objectionable material, a mechanism to report offensive content, and the ability to block abusive users.",
