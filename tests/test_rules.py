@@ -4,6 +4,7 @@ confidence score in [0, 1])."""
 
 from scanner.rules import (
     background_modes,
+    deprecated_apis,
     guideline_2_1,
     guideline_4_3,
     iot_device,
@@ -292,3 +293,26 @@ def test_background_modes_skips_ipa_and_unknown_modes():
     source = {"App.swift": "let x = 1\n"}
     assert background_modes.check_background_modes(source, {"UIBackgroundModes": ["fetch"]}) == []
     assert background_modes.check_background_modes(source, {}) == []
+
+
+# -- deprecated_apis: UIWebView (ITMS-90809) ----------------------------------
+
+
+def test_deprecated_apis_clean():
+    source = {"Web.swift": "import WebKit\nlet w = WKWebView()\n"}
+    assert deprecated_apis.check_uiwebview(source) == []
+
+
+def test_deprecated_apis_ignores_comments():
+    source = {"Old.swift": "// migrated from UIWebView\nlet w = WKWebView() // was UIWebView\n"}
+    assert deprecated_apis.check_uiwebview(source) == []
+
+
+def test_deprecated_apis_violation():
+    source = {"Web.swift": "import UIKit\n// UIWebView is gone\nlet w = UIWebView()\nlet v: UIWebView = w\n"}
+    findings = deprecated_apis.check_uiwebview(source)
+    assert len(findings) == 1
+    assert_valid_finding(findings[0], "2.5.1")
+    assert (findings[0].file, findings[0].line) == ("Web.swift", 3)
+    assert findings[0].confidence == 0.8
+    assert "WKWebView" in findings[0].fix
