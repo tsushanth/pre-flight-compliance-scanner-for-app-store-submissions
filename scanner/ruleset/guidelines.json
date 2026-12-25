@@ -28,5 +28,10 @@
     "title": "1.2 User-Generated Content",
     "text": "Apps with user-generated content must include a method for filtering objectionable material, a mechanism to report offensive content, and the ability to block abusive users.",
     "rejection_rate": 0.06
+  },
+  "2.5.4": {
+    "title": "2.5.4 Software Requirements (Background Services)",
+    "text": "Multitasking apps may only use background services for their intended purposes, such as VoIP, audio playback, location, and Bluetooth.",
+    "rejection_rate": 0.03
   }
 }
