@@ -80,6 +80,19 @@ Print findings as JSON instead of a table:
 python3 -m scanner.cli scan sample_app/ --json
 ```
 
+Write a SARIF 2.1.0 file for GitHub code scanning, so findings show up as
+inline pull request annotations (`--min-confidence` applies here too):
+
+```sh
+python3 -m scanner.cli scan sample_app/ --sarif results.sarif
+```
+
+Run it from the repository root: file paths in the SARIF are prefixed with
+the scanned folder relative to the current directory, which is what GitHub
+needs to place annotations. Upload the file with
+`github/codeql-action/upload-sarif`. Findings at 0.6 confidence or above are
+reported as errors, lower ones as warnings.
+
 Generate the static HTML "dashboard" view and open it in a browser:
 
 ```sh
