@@ -17,6 +17,7 @@ system. See `plan.md` for the full scope and rationale.
 | 2.1 App Completeness | Force-unwrapped optionals and unhandled `try!` (crash-prone patterns) |
 | 5.1.1 Data Collection | Missing `PrivacyInfo.xcprivacy`, or a required-reason API (e.g. `UserDefaults`) used without a declared reason |
 | 5.1.1 Data Collection | `Info.plist` `*UsageDescription` strings that are empty, under 10 characters, or placeholders (TODO, TBD, FIXME, placeholder, lorem ipsum) |
+| 2.5.1 Software Requirements | Deprecated `UIWebView` referenced in source (ITMS-90809); suggests migrating to `WKWebView` |
 | 2.5.6 Hardware/Accessory Use | Bluetooth or HomeKit APIs used without the matching `Info.plist` usage-description string |
 | 1.2 User-Generated Content | Chat/comment/upload features found with no report/block/moderation logic anywhere in the project |
 | 5.1.1(v) Account Deletion | Account sign-up code (`createUser`, `signUp`, `registerUser`, `createAccount`) with no in-app account deletion code anywhere in the project |
