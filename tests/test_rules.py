@@ -7,11 +7,13 @@ from scanner.rules import (
     guideline_2_1,
     guideline_4_3,
     iot_device,
+    login_services,
     privacy_manifest,
     ugc_moderation,
     usage_descriptions,
     usage_strings,
 )
+from scanner.report import findings_to_html
 
 
 def assert_valid_finding(finding, expected_guideline):
@@ -264,6 +266,55 @@ def test_usage_descriptions_violation_blank():
     assert len(findings) == 1
     assert_valid_finding(findings[0], "5.1.1")
     assert (findings[0].file, findings[0].line) == ("Cam.swift", 2)
+
+
+# -- login_services -------------------------------------------------------------
+
+
+def test_login_services_clean():
+    source_files = {
+        "Login.swift": "GIDSignIn.sharedInstance.signIn(withPresenting: vc)\n",
+        "Apple.swift": "let request = ASAuthorizationAppleIDProvider().createRequest()\n",
+    }
+    assert login_services.check_login_services(source_files) == []
+
+
+def test_login_services_ignores_comment_lines():
+    source_files = {"Login.swift": "// TODO: maybe add GIDSignIn later\nlet x = 1\n"}
+    assert login_services.check_login_services(source_files) == []
+
+
+def test_login_services_violation():
+    source_files = {
+        "Login.swift": "import UIKit\nGIDSignIn.sharedInstance.signIn(withPresenting: vc)\n"
+    }
+    findings = login_services.check_login_services(source_files)
+    assert len(findings) == 1
+    assert_valid_finding(findings[0], "4.8")
+    assert (findings[0].file, findings[0].line) == ("Login.swift", 2)
+    assert findings[0].confidence == 0.6
+    assert "Exemptions exist" in findings[0].fix
+    html = findings_to_html(findings, source="app/")
+    assert "4.8 Login Services" in html
+
+
+def test_login_services_ignores_app_own_login_manager():
+    source_files = {
+        "LoginManager.swift": "class LoginManager {\n"
+        "    func login(email: String, password: String) {}\n}\n"
+    }
+    assert login_services.check_login_services(source_files) == []
+
+
+def test_login_services_flags_facebook_login():
+    source_files = {
+        "Login.swift": "import UIKit\nimport FacebookLogin\nlet m = LoginManager()\n"
+    }
+    findings = login_services.check_login_services(source_files)
+    assert len(findings) == 1
+    assert_valid_finding(findings[0], "4.8")
+    assert (findings[0].file, findings[0].line) == ("Login.swift", 2)
+    assert findings[0].confidence == 0.6
 
 
 # -- deprecated_apis: UIWebView (ITMS-90809) ----------------------------------
