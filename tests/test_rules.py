@@ -426,6 +426,23 @@ def test_transport_security_arbitrary_loads_violation():
     assert "Justified use is allowed" in findings[0].fix
 
 
+def test_transport_security_arbitrary_loads_overridden_by_sibling_key():
+    for key in (
+        "NSAllowsArbitraryLoadsInWebContent",
+        "NSAllowsArbitraryLoadsForMedia",
+        "NSAllowsLocalNetworking",
+    ):
+        for value in (True, False):  # the key's presence matters, not its value
+            findings = check_ats({"NSAllowsArbitraryLoads": True, key: value})
+            assert len(findings) == 1
+            assert_valid_finding(findings[0], "2.1")
+            assert findings[0].title == "ATS disabled only on older OS versions"
+            assert findings[0].file == "Info.plist"
+            assert findings[0].confidence == 0.4  # below the default --fail-on threshold
+            assert key in findings[0].evidence
+            assert check_ats({key: value}) == []
+
+
 def test_transport_security_exception_domain_violation():
     findings = check_ats({"NSExceptionDomains": {
         "legacy.example.com": {"NSExceptionAllowsInsecureHTTPLoads": True},

@@ -5,13 +5,33 @@ from ..models import Finding
 
 GUIDELINE = "2.1"
 
+# If any of these is present, whatever its value, iOS 10+ and macOS 10.12+
+# ignore NSAllowsArbitraryLoads and treat it as false.
+OVERRIDING_KEYS = (
+    "NSAllowsArbitraryLoadsInWebContent",
+    "NSAllowsArbitraryLoadsForMedia",
+    "NSAllowsLocalNetworking",
+)
+
 
 def check_transport_security(info_plist: dict):
     ats = info_plist.get("NSAppTransportSecurity")
     if not isinstance(ats, dict):
         return []
     findings = []
-    if ats.get("NSAllowsArbitraryLoads") is True:
+    overriding = [key for key in OVERRIDING_KEYS if key in ats]
+    if ats.get("NSAllowsArbitraryLoads") is True and overriding:
+        findings.append(Finding(
+            guideline=GUIDELINE,
+            title="ATS disabled only on older OS versions",
+            confidence=0.4,
+            evidence="NSAppTransportSecurity sets NSAllowsArbitraryLoads to true, but iOS 10+ and macOS 10.12+ "
+            f"ignore it because {', '.join(overriding)} is also present.",
+            fix="Remove NSAllowsArbitraryLoads if you do not support iOS 9 or macOS 10.11. "
+            "Justified use is allowed: if you keep it, explain the reason in the App Review notes.",
+            file="Info.plist",
+        ))
+    elif ats.get("NSAllowsArbitraryLoads") is True:
         findings.append(Finding(
             guideline=GUIDELINE,
             title="App Transport Security disabled for all connections",
