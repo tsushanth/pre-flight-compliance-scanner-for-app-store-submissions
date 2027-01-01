@@ -21,6 +21,7 @@ system. See `plan.md` for the full scope and rationale.
 | 2.5.1 Software Requirements | Deprecated `UIWebView` referenced in source (ITMS-90809); suggests migrating to `WKWebView` |
 | 2.5.6 Hardware/Accessory Use | Bluetooth or HomeKit APIs used without the matching `Info.plist` usage-description string |
 | 1.2 User-Generated Content | Chat/comment/upload features found with no report/block/moderation logic anywhere in the project |
+| 5.1.1(v) Account Deletion | Account sign-up code (`createUser`, `signUp`, `registerUser`, `createAccount`) with no in-app account deletion code anywhere in the project |
 
 All detection is static pattern-matching over source/config text — there's
 no binary disassembly, no code signing validation, and no LLM call involved.
