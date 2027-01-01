@@ -5,29 +5,40 @@ project."""
 import re
 
 from ..models import Finding
+from .guideline_2_1 import _strip_comments_and_strings
 
 GUIDELINE = "1.2"
 
 UGC_PATTERN = re.compile(r"\b(sendMessage|postComment|ChatViewController|uploadPhoto|Comment)\b")
 MODERATION_PATTERN = re.compile(r"\b(report|block|moderate|moderation|flag)\b", re.IGNORECASE)
+# camelCase names such as `reportUser`, `didBlockUser` or `ReportContentView`.
+# The object is required so `blockOperation`/`reportProgress` don't count.
+MODERATION_NAME_PATTERN = re.compile(
+    r"(?:\b(?:report|block|flag|mute|hide)|(?:Report|Block|Flag|Mute|Hide))"
+    r"(?:User|Content|Message|Comment|Post|Photo|Abuse)s?(?![a-z])"
+)
 
 
 def check_moderation(source_files: dict):
     ugc_hit = None
     for path, text in source_files.items():
-        match = UGC_PATTERN.search(text)
-        if match:
-            ugc_hit = (path, text, match)
-            break
-    if not ugc_hit:
+        for line_no, raw_line in enumerate(text.splitlines(), start=1):
+            code = _strip_comments_and_strings(raw_line)
+            # Stripping keeps columns aligned and stops at `//`, so this drops
+            # only the comment: labels like Button("Report") still count.
+            uncommented = raw_line[:len(code)]
+            if MODERATION_PATTERN.search(uncommented) or MODERATION_NAME_PATTERN.search(
+                uncommented
+            ):
+                return []
+            if ugc_hit is None:
+                match = UGC_PATTERN.search(code)
+                if match:
+                    ugc_hit = (path, line_no, match)
+    if ugc_hit is None:
         return []
 
-    for text in source_files.values():
-        if MODERATION_PATTERN.search(text):
-            return []
-
-    path, text, match = ugc_hit
-    line_no = text.count("\n", 0, match.start()) + 1
+    path, line_no, match = ugc_hit
     return [
         Finding(
             guideline=GUIDELINE,

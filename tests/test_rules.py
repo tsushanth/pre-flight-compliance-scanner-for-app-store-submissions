@@ -206,6 +206,42 @@ def test_ugc_moderation_violation():
     assert_valid_finding(findings[0], "1.2")
 
 
+def test_ugc_moderation_recognised_forms_clean():
+    for moderation in (
+        "func reportUser(id: String) {}",
+        "func blockUser(id: String) {}",
+        "func flagContent(id: String) {}",
+        "func didBlockUser(id: String) {}",
+        "struct ReportContentView: View {}",
+        'Button("Report") { send() }',
+    ):
+        source_files = {
+            "Chat.swift": "func sendMessage(_ text: String) {}",
+            "Moderation.swift": moderation,
+        }
+        assert ugc_moderation.check_moderation(source_files) == [], moderation
+
+
+def test_ugc_moderation_unrelated_words_still_flagged():
+    for other in (
+        "// block until done",
+        "wait() // then reportUser",
+        "let blockOperation = BlockOperation()",
+        "func reportProgress() {}",
+    ):
+        source_files = {"Chat.swift": f"{other}\nfunc sendMessage(_ text: String) {{}}"}
+        findings = ugc_moderation.check_moderation(source_files)
+        assert len(findings) == 1, other
+        assert_valid_finding(findings[0], "1.2")
+        assert (findings[0].file, findings[0].line) == ("Chat.swift", 2)
+        assert findings[0].confidence == 0.55
+
+
+def test_ugc_moderation_ignores_ugc_in_comments_and_strings():
+    source_files = {"Home.swift": '// sendMessage later\nprint("sendMessage")'}
+    assert ugc_moderation.check_moderation(source_files) == []
+
+
 # -- account_deletion -----------------------------------------------------------
 
 
