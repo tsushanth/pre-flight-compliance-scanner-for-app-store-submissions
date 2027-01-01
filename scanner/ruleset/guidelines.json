@@ -33,5 +33,10 @@
     "title": "2.5.4 Software Requirements (Background Services)",
     "text": "Multitasking apps may only use background services for their intended purposes, such as VoIP, audio playback, location, and Bluetooth.",
     "rejection_rate": 0.03
+  },
+  "4.8": {
+    "title": "4.8 Login Services",
+    "text": "Apps that use a third-party or social login service to set up or authenticate the user's primary account must also offer an equivalent privacy-focused login option, such as Sign in with Apple.",
+    "rejection_rate": 0.03
   }
 }
