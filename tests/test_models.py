@@ -60,6 +60,19 @@ def test_load_discovers_sources_outside_sources_dir(tmp_path):
     assert list(project.source_files) == [str(Path("MyApp") / "ViewController.swift")]
 
 
+def test_load_skips_test_directories_unless_included(tmp_path):
+    # The root's own path contains a Tests folder, which must not matter.
+    root = tmp_path / "Tests" / "MyAppTests"
+    shipped = ["Contests/A.swift", "LatestNews/B.swift", "MyApp/FooTests.swift", "tests/C.swift"]
+    test_code = ["MyApp/Tests/D.swift", "MyAppTests/Helpers/E.swift", "MyAppUITests/F.swift", "UITests/G.swift"]
+    for rel in shipped + test_code:
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_text("class X {}")
+
+    assert sorted(Project.load(root).source_files) == shipped
+    assert sorted(Project.load(root, include_tests=True).source_files) == sorted(shipped + test_code)
+
+
 def test_load_sample_app_keeps_sources_paths():
     project = Project.load(SAMPLE_APP)
     assert sorted(project.source_files) == [
