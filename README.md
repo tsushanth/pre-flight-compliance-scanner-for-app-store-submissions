@@ -16,6 +16,7 @@ system. See `plan.md` for the full scope and rationale.
 | 4.3 Spam | App display name stuffed with search keywords |
 | 2.1 App Completeness | Force-unwrapped optionals and unhandled `try!` (crash-prone patterns) |
 | 5.1.1 Data Collection | Missing `PrivacyInfo.xcprivacy`, or a required-reason API (e.g. `UserDefaults`) used without a declared reason |
+| 5.1.1 Data Collection | `PrivacyInfo.xcprivacy` API entries with no reason code, a code not approved for that category (ITMS-91055), or an unknown category |
 | 5.1.1 Data Collection | `Info.plist` `*UsageDescription` strings that are empty, under 10 characters, or placeholders (TODO, TBD, FIXME, placeholder, lorem ipsum) |
 | 2.5.4 Background Services | `UIBackgroundModes` entries (audio, location, bluetooth-central, voip) with no matching API in source; skipped when there is no source (e.g. an `.ipa`) |
 | 2.5.1 Software Requirements | Deprecated `UIWebView` referenced in source (ITMS-90809); suggests migrating to `WKWebView` |

@@ -2,6 +2,7 @@
 violation-fixture case (fires with the expected guideline id and a
 confidence score in [0, 1])."""
 
+from scanner.models import Project
 from scanner.rules import (
     account_deletion,
     background_modes,
@@ -128,7 +129,59 @@ def test_privacy_manifest_tracking_domains_violation():
         assert finding.confidence == 0.6
 
 
-# -- usage_strings ------------------------------------------------------------
+USER_DEFAULTS = "NSPrivacyAccessedAPICategoryUserDefaults"
+
+
+def reason_manifest(category, **reasons):
+    entry = {"NSPrivacyAccessedAPIType": category}
+    if "codes" in reasons:
+        entry["NSPrivacyAccessedAPITypeReasons"] = reasons["codes"]
+    return {"NSPrivacyAccessedAPITypes": [entry]}
+
+
+def test_privacy_manifest_reason_codes_clean():
+    assert privacy_manifest.check_reason_codes({}) == []
+    assert privacy_manifest.check_reason_codes(reason_manifest(USER_DEFAULTS, codes=["CA92.1"])) == []
+
+
+def test_privacy_manifest_reason_codes_empty_or_missing():
+    for manifest in (reason_manifest(USER_DEFAULTS), reason_manifest(USER_DEFAULTS, codes=[])):
+        findings = privacy_manifest.check_reason_codes(manifest)
+        assert len(findings) == 1
+        assert_valid_finding(findings[0], "5.1.1")
+        assert USER_DEFAULTS in findings[0].evidence
+        assert findings[0].file == "PrivacyInfo.xcprivacy"
+        assert findings[0].confidence == 0.7
+
+
+def test_privacy_manifest_reason_codes_wrong_category():
+    manifest = reason_manifest(USER_DEFAULTS, codes=["CA92.1", "C617.1"])
+    project = Project(root=None, privacy_manifest_present=True, privacy_manifest=manifest)
+    findings = privacy_manifest.run(project)
+    assert len(findings) == 1
+    assert_valid_finding(findings[0], "5.1.1")
+    assert "C617.1" in findings[0].evidence
+    assert "CA92.1" not in findings[0].evidence
+    assert findings[0].confidence == 0.7
+
+
+def test_privacy_manifest_reason_codes_unknown_category():
+    findings = privacy_manifest.check_reason_codes(reason_manifest("NotACategory", codes=["CA92.1"]))
+    assert len(findings) == 1
+    assert "NotACategory" in findings[0].evidence
+    assert findings[0].confidence == 0.4
+
+
+def test_privacy_manifest_malformed_entries_do_not_crash():
+    for entries in (None, "text", 5, ["text", 1, None], [{}], [{"NSPrivacyAccessedAPIType": ["x"]}]):
+        manifest = {"NSPrivacyAccessedAPITypes": entries}
+        project = Project(root=None, privacy_manifest_present=True, privacy_manifest=manifest)
+        assert all(f.confidence == 0.4 for f in privacy_manifest.run(project))
+    findings = privacy_manifest.check_reason_codes(reason_manifest(USER_DEFAULTS, codes=[["x"], 1]))
+    assert len(findings) == 1
+
+
+# -- usage_strings------------------------------------------------------------
 
 
 def test_usage_strings_clean():
