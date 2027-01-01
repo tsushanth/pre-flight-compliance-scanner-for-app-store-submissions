@@ -3,6 +3,7 @@
 Each rule module exposes a `run(project) -> list[Finding]` function.
 """
 
+from . import account_deletion
 from . import background_modes
 from . import deprecated_apis
 from . import guideline_2_1
@@ -21,6 +22,7 @@ RULES = [
     iot_device,
     ugc_moderation,
     usage_descriptions,
+    account_deletion,
     background_modes,
     deprecated_apis,
 ]
