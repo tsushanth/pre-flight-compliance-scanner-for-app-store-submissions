@@ -107,6 +107,19 @@ def test_sarif_paths_relative_when_scanning_cwd(capsys, tmp_path, monkeypatch):
     assert uris and not any(u.startswith(("/", "./", "sample_app")) for u in uris)
 
 
+def test_try_bang_in_test_target_reported_only_with_include_tests(capsys, tmp_path):
+    (tmp_path / "MyAppTests").mkdir()
+    (tmp_path / "MyAppTests" / "FooTests.swift").write_text("let data = try! load()\n")
+
+    def scan(*extra):
+        code = main(["scan", str(tmp_path), "--json", *extra])
+        findings = json.loads(capsys.readouterr().out)
+        return code, [(f["file"], f["line"]) for f in findings if f["guideline"] == "2.1"]
+
+    assert scan()[1] == []
+    assert scan("--include-tests") == (1, [(str(Path("MyAppTests") / "FooTests.swift"), 1)])
+
+
 def _project(source):
     return Project(root=Path("."), source_files={"App.swift": source})
 

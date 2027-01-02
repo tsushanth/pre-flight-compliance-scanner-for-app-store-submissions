@@ -15,10 +15,15 @@ system. See `plan.md` for the full scope and rationale.
 |---|---|
 | 4.3 Spam | App display name stuffed with search keywords |
 | 2.1 App Completeness | Force-unwrapped optionals and unhandled `try!` (crash-prone patterns) |
+| 2.1 App Completeness | App Transport Security exceptions in `Info.plist` that may need a justification in the review notes: `NSAllowsArbitraryLoads`, or insecure HTTP allowed for a domain (justified use is allowed) |
 | 5.1.1 Data Collection | Missing `PrivacyInfo.xcprivacy`, or a required-reason API (e.g. `UserDefaults`) used without a declared reason |
 | 5.1.1 Data Collection | `Info.plist` `*UsageDescription` strings that are empty, under 10 characters, or placeholders (TODO, TBD, FIXME, placeholder, lorem ipsum) |
+| 2.5.4 Background Services | `UIBackgroundModes` entries (audio, location, bluetooth-central, voip) with no matching API in source; skipped when there is no source (e.g. an `.ipa`) |
+| 2.5.1 Software Requirements | Deprecated `UIWebView` referenced in source (ITMS-90809); suggests migrating to `WKWebView` |
 | 2.5.6 Hardware/Accessory Use | Bluetooth or HomeKit APIs used without the matching `Info.plist` usage-description string |
 | 1.2 User-Generated Content | Chat/comment/upload features found with no report/block/moderation logic anywhere in the project |
+| 5.1.1(v) Account Deletion | Account sign-up code (`createUser`, `signUp`, `registerUser`, `createAccount`) with no in-app account deletion code anywhere in the project |
+| 4.8 Login Services | Google/Facebook login SDKs used with no Sign in with Apple anywhere in the project (exemptions exist, so some findings are false positives) |
 
 All detection is static pattern-matching over source/config text — there's
 no binary disassembly, no code signing validation, and no LLM call involved.
@@ -57,6 +62,15 @@ python3 -m scanner.cli scan sample_app/ --fail-on 0.7
 `--min-confidence` (default 0.0) filters findings out of the table, JSON and
 HTML output. `--fail-on` sets the exit-code threshold and only counts the
 findings that are still reported after filtering.
+
+Sources under a directory whose name is or ends with `Tests` (`Tests`,
+`MyAppTests`, `MyAppUITests`; case-sensitive) are skipped, because test code
+does not ship in the app. If your app ships code from such a directory, or you
+want to scan the tests too, add `--include-tests`:
+
+```sh
+python3 -m scanner.cli scan path/to/MyApp --include-tests
+```
 
 To silence a finding you have reviewed, add a `preflight:ignore` comment on
 the flagged line, or on its own line just above it (a trailing comment only
