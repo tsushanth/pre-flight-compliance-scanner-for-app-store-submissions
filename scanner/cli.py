@@ -53,6 +53,11 @@ def build_parser():
         default=HIGH_CONFIDENCE_THRESHOLD,
         help=f"Exit non-zero if any reported finding has at least this confidence, 0 to 1 (default: {HIGH_CONFIDENCE_THRESHOLD})",
     )
+    scan_parser.add_argument(
+        "--include-tests",
+        action="store_true",
+        help="Also scan sources in test directories such as MyAppTests and MyAppUITests (skipped by default)",
+    )
 
     return parser
 
@@ -115,7 +120,7 @@ def run_scan(args):
         print(f"error: path not found: {args.path}", file=sys.stderr)
         return 2
     try:
-        project = Project.load(args.path)
+        project = Project.load(args.path, include_tests=args.include_tests)
     except zipfile.BadZipFile as exc:
         print(f"error: not a valid .ipa file: {args.path}: {exc}", file=sys.stderr)
         return 2

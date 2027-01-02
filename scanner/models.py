@@ -32,6 +32,13 @@ WATCH_DIR_MARKERS = ("Watch App", "WatchKit")
 GUIDELINES_PATH = Path(__file__).parent / "ruleset" / "guidelines.json"
 
 
+def is_test_source(rel_path: Path) -> bool:
+    """True if a parent directory is named like an Xcode test target: Tests,
+    UITests, MyAppTests, MyAppUITests. Case-sensitive, so Contests is not.
+    `rel_path` must be relative to the scan root."""
+    return any(part.endswith("Tests") for part in rel_path.parts[:-1])
+
+
 @dataclass
 class Finding:
     guideline: str
@@ -53,9 +60,10 @@ class Project:
     source_files: dict = field(default_factory=dict)  # relative path -> text
 
     @classmethod
-    def load(cls, path):
+    def load(cls, path, include_tests=False):
         """Load a Project from a directory, or from a .ipa file (unzipped
         in a temp dir and pointed at the first Payload/*.app bundle).
+        Sources in test directories are skipped unless `include_tests`.
 
         For a .ipa, all data is read eagerly and the temp dir is deleted
         before returning; `root` is then the original .ipa path."""
@@ -69,16 +77,16 @@ class Project:
                 app_dirs = sorted((tmp_dir / "Payload").glob("*.app")) if (tmp_dir / "Payload").exists() else []
                 if not app_dirs:
                     raise ValueError(f"No .app bundle found inside {path}")
-                project = cls._load_dir(app_dirs[0])
+                project = cls._load_dir(app_dirs[0], include_tests)
             finally:
                 shutil.rmtree(tmp_dir, ignore_errors=True)
             project.root = p
             return project
 
-        return cls._load_dir(p)
+        return cls._load_dir(p, include_tests)
 
     @classmethod
-    def _load_dir(cls, root: Path):
+    def _load_dir(cls, root: Path, include_tests=False):
         info_plist = _load_plist(_find_file(root, ("Info.plist",)))
         entitlements = _load_plist(_find_file(root, ("entitlements.plist", "*.entitlements")))
 
@@ -92,6 +100,8 @@ class Project:
                 continue
             rel_path = source_path.relative_to(root)
             if any(part in EXCLUDED_DIRS for part in rel_path.parts[:-1]):
+                continue
+            if not include_tests and is_test_source(rel_path):
                 continue
             source_files[str(rel_path)] = source_path.read_text(encoding="utf-8", errors="replace")
 
