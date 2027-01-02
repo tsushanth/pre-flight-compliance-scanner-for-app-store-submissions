@@ -11,6 +11,7 @@ from scanner.rules import (
     iot_device,
     login_services,
     privacy_manifest,
+    transport_security,
     ugc_moderation,
     usage_descriptions,
     usage_strings,
@@ -392,3 +393,63 @@ def test_deprecated_apis_violation():
     assert (findings[0].file, findings[0].line) == ("Web.swift", 3)
     assert findings[0].confidence == 0.8
     assert "WKWebView" in findings[0].fix
+
+
+# -- transport_security -------------------------------------------------------
+
+
+def check_ats(ats):
+    return transport_security.check_transport_security({"NSAppTransportSecurity": ats})
+
+
+def test_transport_security_clean():
+    assert transport_security.check_transport_security({}) == []
+    assert check_ats({"NSAllowsArbitraryLoads": False}) == []
+    assert check_ats({"NSExceptionDomains": {
+        "example.com": {"NSExceptionAllowsInsecureHTTPLoads": False},
+    }}) == []
+
+
+def test_transport_security_ignores_malformed_values():
+    for ats in (None, True, "yes", ["NSAllowsArbitraryLoads"]):
+        assert check_ats(ats) == []
+    assert check_ats({"NSExceptionDomains": ["example.com"]}) == []
+    assert check_ats({"NSExceptionDomains": {"example.com": True}}) == []
+
+
+def test_transport_security_arbitrary_loads_violation():
+    findings = check_ats({"NSAllowsArbitraryLoads": True})
+    assert len(findings) == 1
+    assert_valid_finding(findings[0], "2.1")
+    assert findings[0].file == "Info.plist"
+    assert findings[0].confidence == 0.6
+    assert "Justified use is allowed" in findings[0].fix
+
+
+def test_transport_security_arbitrary_loads_overridden_by_sibling_key():
+    for key in (
+        "NSAllowsArbitraryLoadsInWebContent",
+        "NSAllowsArbitraryLoadsForMedia",
+        "NSAllowsLocalNetworking",
+    ):
+        for value in (True, False):  # the key's presence matters, not its value
+            findings = check_ats({"NSAllowsArbitraryLoads": True, key: value})
+            assert len(findings) == 1
+            assert_valid_finding(findings[0], "2.1")
+            assert findings[0].title == "ATS disabled only on older OS versions"
+            assert findings[0].file == "Info.plist"
+            assert findings[0].confidence == 0.4  # below the default --fail-on threshold
+            assert key in findings[0].evidence
+            assert check_ats({key: value}) == []
+
+
+def test_transport_security_exception_domain_violation():
+    findings = check_ats({"NSExceptionDomains": {
+        "legacy.example.com": {"NSExceptionAllowsInsecureHTTPLoads": True},
+        "ok.example.com": {"NSIncludesSubdomains": True},
+    }})
+    assert len(findings) == 1
+    assert_valid_finding(findings[0], "2.1")
+    assert findings[0].file == "Info.plist"
+    assert findings[0].confidence == 0.4
+    assert "legacy.example.com" in findings[0].title

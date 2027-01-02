@@ -11,6 +11,7 @@ from . import guideline_4_3
 from . import iot_device
 from . import login_services
 from . import privacy_manifest
+from . import transport_security
 from . import ugc_moderation
 from . import usage_descriptions
 from . import usage_strings
@@ -27,4 +28,5 @@ RULES = [
     background_modes,
     login_services,
     deprecated_apis,
+    transport_security,
 ]
