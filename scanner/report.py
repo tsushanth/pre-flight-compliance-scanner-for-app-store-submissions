@@ -16,6 +16,35 @@ def findings_to_json(findings):
     return json.dumps(findings_to_dicts(findings), indent=2)
 
 
+def findings_to_sarif(findings, base=""):
+    """SARIF 2.1.0 for GitHub code scanning. `base` is prefixed to each finding's
+    file so paths are relative to the repository root, not the scanned folder."""
+    guidelines = load_guidelines()
+    rules = []
+    for gid in sorted({f.guideline for f in findings}):
+        title = guidelines.get(gid, {}).get("title", gid)
+        rules.append({"id": gid, "name": title, "shortDescription": {"text": title}})
+    results = []
+    for f in findings:
+        location = {"artifactLocation": {"uri": f"{base}/{f.file}" if base else f.file}}
+        if f.line:
+            location["region"] = {"startLine": f.line}
+        results.append({
+            "ruleId": f.guideline,
+            "level": "error" if f.confidence >= 0.6 else "warning",
+            "message": {"text": f"{f.title}. Fix: {f.fix}"},
+            "locations": [{"physicalLocation": location}],
+        })
+    return json.dumps({
+        "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+        "version": "2.1.0",
+        "runs": [{
+            "tool": {"driver": {"name": "Pre-Flight Compliance Scanner", "rules": rules}},
+            "results": results,
+        }],
+    }, indent=2)
+
+
 def _confidence_class(confidence):
     if confidence >= 0.6:
         return "high"
